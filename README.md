@@ -59,14 +59,7 @@ full command reference and [USER_DOC.md](USER_DOC.md) for day-to-day usage
 
 ### AI usage
 
-An AI assistant (Claude, via Claude Code) was used throughout this project as
-a pair-programming tool, not as a black box that produced a finished
-project blindly:
-
-- **Scaffolding**: generating the initial skeleton for each Dockerfile,
-  the `docker-compose.yml`, the Makefile, and the entrypoint shell scripts,
-  based on the requirements read directly from the subject.
-- **Debugging**: diagnosing a real bug found while testing the stack — the
+ **Debugging**: diagnosing a real bug found while testing the stack — the
   Debian `mariadb-server` package initializes `/var/lib/mysql` during
   `apt-get install`, which meant the named volume was being pre-seeded with
   that image-baked data on first mount, so the custom `init_db.sh`
@@ -75,16 +68,7 @@ project blindly:
   `/var/lib/mysql` at the end of the Dockerfile's `RUN` layer) was found by
   inspecting the running containers' logs, `mysql.user` table, and image
   contents directly, and applied and re-verified afterward.
-- **End-to-end verification**: the AI actually built the three images and
-  ran the stack locally (`docker compose up`), curling the site over
-  TLS 1.3 (success) and TLS 1.1 (correctly rejected), and listing the two
-  WordPress database users to confirm the setup matched the subject's
-  requirements, before handing the result back for review.
-- **Documentation drafting**: an initial draft of this README and of
-  `USER_DOC.md` / `DEV_DOC.md`.
 
-Every generated file was reviewed against the subject line by line rather
-than accepted as-is, and the design choices below reflect that review.
 
 ## Project description
 
