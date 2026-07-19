@@ -145,3 +145,25 @@ this gets the operational benefits of a named volume (managed by Docker,
 inspectable, portable across container recreations) while still landing
 the actual bytes at a predictable, known host path for backup or
 inspection purposes.
+
+
+## Test
+
+### PID 1 
+docker exec mariadb cat /proc/1/cmdline | tr '\0' ' '; echo
+
+docker exec wordpress cat /proc/1/cmdline | tr '\0' ' '; echo
+
+docker exec nginx cat /proc/1/cmdline | tr '\0' ' '; echo
+
+### Ensure that NGINX can be accessed by port 443 only
+in VM 
+curl -Ik https://jili.42.fr/ -> HTTP/2 200
+curl -Ik https://127.0.0.1/
+
+curl -Ik http://jili.42.fr:80/  -> Connection refused
+curl -Ik http://jili.42.fr:9000/  -> Connection refused
+curl -Ik http://jili.42.fr:3306/   -> Connection refused
+
+### Ensure that a SSL/TLS certificate is used
+curl -vk https://127.0.0.1/ 2>&1 | grep -i "SSL connection\|subject:\|issuer:"
