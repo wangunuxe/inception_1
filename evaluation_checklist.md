@@ -5,6 +5,30 @@
 
 ---
 
+## run this command in the terminal :
+"docker stop $(docker ps -qa); docker rm $(docker ps -qa); docker rmi -f $(docker images -qa); docker volume rm $(docker volume ls -q); docker network rm $(docker network ls -q) 2>/dev/null"
+
+## Test
+
+### PID 1 
+docker exec mariadb cat /proc/1/cmdline | tr '\0' ' '; echo
+
+docker exec wordpress cat /proc/1/cmdline | tr '\0' ' '; echo
+
+docker exec nginx cat /proc/1/cmdline | tr '\0' ' '; echo
+
+### Ensure that NGINX can be accessed by port 443 only
+in VM 
+curl -Ik https://jili.42.fr/ -> HTTP/2 200
+curl -Ik https://127.0.0.1/
+
+curl -Ik http://jili.42.fr:80/  -> Connection refused
+curl -Ik http://jili.42.fr:9000/  -> Connection refused
+curl -Ik http://jili.42.fr:3306/   -> Connection refused
+
+### Ensure that a SSL/TLS certificate is used
+curl -vk https://127.0.0.1/ 2>&1 | grep -i "SSL connection\|subject:\|issuer:"
+
 ## Simple setup
 
 ### 1. NGINX 只能通过 443 访问，能正常打开页面
