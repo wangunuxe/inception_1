@@ -226,16 +226,95 @@ docker compose -f srcs/docker-compose.yml ps
 #    "443:443"  →  "8443:443"
 
 # 2. 重新构建并重启
-docker compose -f srcs/docker-compose.yml up -d --build nginx
+docker compose down
+docker compose up --build -d
+docker compose ps        # 确认Up
+curl -k https://localhost:8443   # 确认能访问
 
-# 3. 验证新端口可用
-curl -Ik https://127.0.0.1:8443/
+# 改 wordpress的端口：
 
-# 4. 验证旧端口不再可用（可选）
-curl -Ik https://127.0.0.1:443/
-```
+sudo ss -tulpn | grep 9001 
 
-如果评审要求改其他服务（比如 php-fpm 监听端口、MariaDB 端口），思路一样：
-1. 改对应 `conf/` 里的配置文件或 `docker-compose.yml`
-2. `docker compose up -d --build <service>`
-3. 用 `docker compose ps` + `curl`/`docker exec` 验证服务确实还正常工作
+grep -rn "9000" srcs/
+
+cd srcs
+docker compose down
+docker compose up --build -d
+docker compose ps
+
+docker compose logs wordpress   # 看php-fpm有没有报错启动失败
+docker compose logs nginx       # 看nginx有没有connection refused之类的报错
+
+# 改 mariadb 的端口呢
+sudo ss -tulpn | grep 3307
+
+# 第1步：确认端口没被占用
+bash
+sudo ss -tulpn | grep 3307
+
+没有输出 = 端口可用，继续下一步。
+
+# 第2步：改 my.cnf（加一行 port）
+bash
+nano requirements/mariadb/conf/my.cnf
+
+在 [mysqld] 下面加一行：
+
+ini
+port = 3307
+# 第3步：改 docker-compose.yml（wordpress 的 environment 加一行）
+bash
+nano docker-compose.yml
+
+在 wordpress: 服务的 environment: 里加：
+
+yaml
+      MYSQL_PORT: 3307
+
+⚠️ 注意缩进要跟 MYSQL_HOST: mariadb 对齐（YAML 对缩进敏感）。
+
+# 第4步：改 entrypoint.sh（两处）
+bash
+nano requirements/wordpress/tools/entrypoint.sh
+
+第一处 —— 健康检查加 -P 参数：
+
+bash
+until mysqladmin ping -h "${MYSQL_HOST}" -P "${MYSQL_PORT}" -u "${MYSQL_USER}" -p"${DB_PASSWORD}" --silent 2>/dev/null; do
+
+第二处 —— dbhost 拼上端口：
+
+bash
+    --dbhost="${MYSQL_HOST}:${MYSQL_PORT}" \
+# 第5步：清空卷（关键！不然 wp-config.php 不会重新生成）
+bash
+docker compose down
+docker volume rm wp_data db_data
+
+⚠️ 这一步会清空数据库和网站数据，相当于重新初始化整个网站。如果 wp-config.php 已经存在于卷里，entrypoint.sh 里 if [ ! -f wp-config.php ] 的判断会跳过 wp config create，改动就不会生效。
+
+# 第6步：重建
+bash
+docker compose up --build -d
+# 第7步：验证
+bash
+docker compose ps
+docker compose logs wordpress --tail 30
+
+浏览器打开：
+
+https://jili.42.fr
+常见坑位提醒
+mysqladmin ping -h 不认 host:port 格式，必须拆成 -h 和 -P 两个参数分开传，否则健康检查会卡死在循环里。
+卷持久化问题：如果之前测试生成过 wp-config.php，改代码不会自动生效，必须清空卷或手动 sed 改已存在的文件。
+权限问题：数据库用户权限（host 匹配规则）可能在清空卷重新初始化后出问题，报 Access denied，可进入 mariadb 手动排查：
+bash
+  docker compose exec mariadb mysql -u root -p
+事后还原（答辩测试完，恢复原状）
+
+如果用 git 管理：
+
+bash
+git checkout .
+
+如果没用 git，手动改回 3306 并重新清卷重建。
